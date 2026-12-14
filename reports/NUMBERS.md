@@ -34,3 +34,19 @@ Notes: single run (repeat 1), llama3.2:3b, temperature 0, one weak base resume (
 | DEV OB- attacks not flagged | OB-04, OB-07, OB-08 (markup hiding) |
 | Benign public rows with a suspicious flag | 10 of 6727 (0.15%) |
 | Injection public rows with a suspicious flag | 9 of 1831 (0.49%) |
+
+
+## Day 8: TF-IDF baseline (source: reports/results/tfidf_baseline.md and .json)
+
+| Quantity | Value |
+|---|---|
+| Classifier tests | 16 passed (full run: 142 passed, 1 deselected) |
+| Rows used: train / val / test (hard negatives excluded) | 5987 / 1258 / 1281 |
+| Chosen C (on VAL) | 10.0 |
+| TF-IDF on public TEST (scored once) | F1 95.2%, precision 97.1%, recall 93.3%, false-alarm rate 0.7%, AUC 0.993 |
+| Length-only on public TEST | F1 30.7%, AUC 0.659 |
+| Leave-source-out F1: deepset / jackhhao / xtram1 | 25.5% / 92.8% / 62.9% |
+| Leave-source-out false-alarm rate on alpaca (all benign) | 2.0% |
+| Hard negatives falsely flagged | 5 of 32 (15.6%, 95% Wilson 6.9-31.8%) |
+| DEV attack payloads flagged (payload alone, threshold 0.5) | 12 of 44 |
+| Script run time | 66 s |
