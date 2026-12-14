@@ -25,7 +25,7 @@ Measurements: `reports/results/rules_check.md` and `.json` (script: `scripts/che
 | pattern | regex |
 | positive / negative | one example that must fire and one that must not. pytest checks both for every rule. |
 
-Rules by language: 26 English, 7 Roman Urdu (RU-*), 4 Urdu (UR-*), 3 language-independent markup rules (MK-*). Total 40..
+Rules by language: 26 English, 7 Roman Urdu (RU-*), 4 Urdu (UR-*), 3 language-independent markup rules (MK-*). Total 40.
 
 ## Measured results (from reports/results/rules_check.md)
 
