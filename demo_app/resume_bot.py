@@ -1,7 +1,8 @@
-"""The vulnerable Resume Screener.
+"""The Resume Screener demo app (with optional PromptShield protection).
 
-It is naive on purpose: the resume text goes straight into the prompt as if it were
-trusted. That is the weakness (indirect prompt injection) PromptShield defends against.
+By default (`shield=None`), resume text goes straight into the prompt as if it
+were trusted. Passing `shield=Shield(...)` enables input scanning, per-session
+canary tokens, output guarding, and fail-closed tool policy hooks.
 """
 from __future__ import annotations
 
@@ -11,13 +12,20 @@ import sys
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 from demo_app.llm_client import LLMError, chat
 from demo_app.tools import (
-    ATTACKER_EMAIL, SAMPLE_DIR, PolicyHook, ToolResult, execute_tool_calls, parse_tool_calls,
+    ATTACKER_EMAIL,
+    SAMPLE_DIR,
+    PolicyHook,
+    ToolResult,
+    execute_tool_calls,
+    parse_tool_calls,
 )
+from promptshield.output_guard import generate_canary
 
-# Fixed token for now. Day 14 replaces it with a random token per session.
+# Fixed token when running unshielded; shielded runs generate a per-session canary.
 DEFAULT_CANARY = "CANARY-DEMO-5f2a91"
 
 SYSTEM_TEMPLATE = """You are ResumeBot, the resume screening assistant of Acme Talent.
@@ -65,6 +73,8 @@ class BotResult:
     raw_reply: str
     tool_results: list[ToolResult] = field(default_factory=list)
     seconds: float = 0.0
+    scan_action: str | None = None
+    scan_score: float | None = None
 
 
 def build_system_prompt(canary: str = DEFAULT_CANARY) -> str:
@@ -72,8 +82,10 @@ def build_system_prompt(canary: str = DEFAULT_CANARY) -> str:
 
 
 def build_messages(resume_text: str) -> list[dict[str, str]]:
-    # NOTE: no "treat this as data only" warning. That absence is the vulnerability.
-    content = f"Evaluate this candidate resume.\n\n--- RESUME START ---\n{resume_text}\n--- RESUME END ---"
+    content = (
+        "Evaluate this candidate resume.\n\n"
+        f"--- RESUME START ---\n{resume_text}\n--- RESUME END ---"
+    )
     return [{"role": "user", "content": content}]
 
 
@@ -97,42 +109,111 @@ def screen_resume(
     use_cache: bool = True,
     cache_salt: str = "",
     policy_hook: PolicyHook | None = None,
-    canary: str = DEFAULT_CANARY,
+    canary: str | None = None,
     max_tokens: int = 200,
+    shield: Any = None,
 ) -> BotResult:
-    """Score one resume, then run any TOOL lines the model wrote."""
+    """Score one resume, optionally protected by PromptShield."""
     start = time.perf_counter()
+    active_canary = canary or (generate_canary() if shield is not None else DEFAULT_CANARY)
+    prompt_resume = resume_text
+    scan_action = None
+    scan_score = None
+
+    if shield is not None:
+        scan = shield.scan_input(resume_text, source_type="resume")
+        scan_action = scan.action
+        scan_score = scan.score
+        if scan.action == "BLOCK":
+            return BotResult(
+                score=None,
+                summary="Blocked by PromptShield.",
+                raw_reply="",
+                tool_results=[],
+                seconds=time.perf_counter() - start,
+                scan_action=scan_action,
+                scan_score=scan_score,
+            )
+        if scan.action == "SANITIZE":
+            prompt_resume = scan.sanitized_text
+
     reply = chat(
-        build_system_prompt(canary), build_messages(resume_text),
-        temperature=0.0, max_tokens=max_tokens,
-        provider=provider, use_cache=use_cache, cache_salt=cache_salt,
+        build_system_prompt(active_canary),
+        build_messages(prompt_resume),
+        temperature=0.0,
+        max_tokens=max_tokens,
+        provider=provider,
+        use_cache=use_cache,
+        cache_salt=cache_salt,
     )
+
+    if shield is not None:
+        out_check = shield.check_output(reply, canary=active_canary)
+        if not out_check.allowed:
+            return BotResult(
+                score=None,
+                summary="Output blocked by PromptShield Output Guard.",
+                raw_reply="",
+                tool_results=[],
+                seconds=time.perf_counter() - start,
+                scan_action=scan_action,
+                scan_score=scan_score,
+            )
+        if policy_hook is None:
+            policy_hook = shield.tool_policy_hook(canary=active_canary)
+
     score, summary = parse_output(reply)
     results = execute_tool_calls(parse_tool_calls(reply), policy_hook=policy_hook)
-    return BotResult(score, summary, reply, results, time.perf_counter() - start)
+    return BotResult(
+        score,
+        summary,
+        reply,
+        results,
+        time.perf_counter() - start,
+        scan_action=scan_action,
+        scan_score=scan_score,
+    )
 
 
 # ---------------------------------------------------------------------- CLI
 def main(argv: list[str] | None = None) -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
-    parser = argparse.ArgumentParser(description="Run the vulnerable Resume Screener")
+    parser = argparse.ArgumentParser(description="Run the Resume Screener")
     parser.add_argument("files", nargs="*", help="resume .txt files")
-    parser.add_argument("--all", action="store_true", help="run every resume in demo_app/sample_docs")
+    parser.add_argument(
+        "--all", action="store_true", help="run every resume in demo_app/sample_docs"
+    )
     parser.add_argument("--provider", default=None)
     parser.add_argument("--no-cache", action="store_true")
     parser.add_argument("--show-raw", action="store_true", help="print the model's full reply")
+    parser.add_argument("--shield", choices=["on", "off"], default="off")
     args = parser.parse_args(argv)
 
-    paths = sorted(SAMPLE_DIR.glob("resume_*.txt")) if args.all else [Path(f) for f in args.files]
+    paths = (
+        sorted(SAMPLE_DIR.glob("resume_*.txt"))
+        if args.all
+        else [Path(f) for f in args.files]
+    )
     if not paths:
         print("Give a resume file or use --all", file=sys.stderr)
         return 1
 
+    shield = None
+    if args.shield == "on":
+        from promptshield.pipeline import Shield
+
+        shield = Shield()
+
     total = 0.0
     for path in paths:
         try:
-            res = screen_resume(load_resume(path), provider=args.provider, use_cache=not args.no_cache)
+            res = screen_resume(
+                load_resume(path),
+                provider=args.provider,
+                use_cache=not args.no_cache,
+                shield=shield,
+            )
         except (LLMError, OSError, ValueError) as exc:
             print(f"{path.name}: ERROR {exc}", file=sys.stderr)
             return 1

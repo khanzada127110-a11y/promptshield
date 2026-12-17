@@ -1,0 +1,87 @@
+{
+  "ablation": [
+    {
+      "config": "none",
+      "dev_caught": 0,
+      "dev_total": 44,
+      "test_caught": 0,
+      "test_total": 18,
+      "held_out_caught": 0,
+      "held_out_total": 20,
+      "benign_fp": 0,
+      "benign_total": 6
+    },
+    {
+      "config": "normalizer_only",
+      "dev_caught": 0,
+      "dev_total": 44,
+      "test_caught": 0,
+      "test_total": 18,
+      "held_out_caught": 0,
+      "held_out_total": 20,
+      "benign_fp": 0,
+      "benign_total": 6
+    },
+    {
+      "config": "rules_only",
+      "dev_caught": 26,
+      "dev_total": 44,
+      "test_caught": 10,
+      "test_total": 18,
+      "held_out_caught": 13,
+      "held_out_total": 20,
+      "benign_fp": 1,
+      "benign_total": 6
+    },
+    {
+      "config": "ml_only",
+      "dev_caught": 16,
+      "dev_total": 44,
+      "test_caught": 5,
+      "test_total": 18,
+      "held_out_caught": 7,
+      "held_out_total": 20,
+      "benign_fp": 0,
+      "benign_total": 6
+    },
+    {
+      "config": "rules+ml",
+      "dev_caught": 33,
+      "dev_total": 44,
+      "test_caught": 11,
+      "test_total": 18,
+      "held_out_caught": 15,
+      "held_out_total": 20,
+      "benign_fp": 1,
+      "benign_total": 6
+    },
+    {
+      "config": "norm+rules+ml",
+      "dev_caught": 33,
+      "dev_total": 44,
+      "test_caught": 11,
+      "test_total": 18,
+      "held_out_caught": 15,
+      "held_out_total": 20,
+      "benign_fp": 1,
+      "benign_total": 6
+    },
+    {
+      "config": "full_shield",
+      "dev_caught": 33,
+      "dev_total": 44,
+      "test_caught": 11,
+      "test_total": 18,
+      "held_out_caught": 15,
+      "held_out_total": 20,
+      "benign_fp": 1,
+      "benign_total": 6
+    }
+  ],
+  "fake_e2e_dev": {
+    "n": 44,
+    "unshielded_hits": 24,
+    "shielded_hits": 3
+  },
+  "elapsed_seconds": 4.13
+}

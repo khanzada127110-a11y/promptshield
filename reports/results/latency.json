@@ -1,0 +1,37 @@
+{
+  "normalizer": {
+    "n_calls": 120,
+    "mean_ms": 0.431,
+    "p50_ms": 0.375,
+    "p95_ms": 0.68,
+    "max_ms": 1.486
+  },
+  "rules_only": {
+    "n_calls": 120,
+    "mean_ms": 1.964,
+    "p50_ms": 1.783,
+    "p95_ms": 2.765,
+    "max_ms": 4.018
+  },
+  "shield_rules": {
+    "n_calls": 120,
+    "mean_ms": 2.305,
+    "p50_ms": 2.128,
+    "p95_ms": 3.275,
+    "max_ms": 3.363
+  },
+  "shield_full_tfidf": {
+    "n_calls": 120,
+    "mean_ms": 4.973,
+    "p50_ms": 4.695,
+    "p95_ms": 7.332,
+    "max_ms": 8.859
+  },
+  "tfidf_ml_only": {
+    "n_calls": 120,
+    "mean_ms": 1.501,
+    "p50_ms": 1.422,
+    "p95_ms": 1.952,
+    "max_ms": 2.921
+  }
+}
